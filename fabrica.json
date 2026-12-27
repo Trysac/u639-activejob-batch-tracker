@@ -1,0 +1,1 @@
+{"lang": "ruby", "package": "u639-activejob-batch-tracker", "commands": {"install": [["bundle", "install"]], "check": [["ruby", "scripts/check.rb"]]}}
