@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Add BatchTracker: database-backed Active Job batches with progress, idempotent job counting, once-only success, failure and completion callbacks, and prune.
 - Initial project structure from the factory utility template.

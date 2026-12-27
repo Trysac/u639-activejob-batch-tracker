@@ -1,16 +1,10 @@
 # activejob-batch-tracker
 
-> Groups Active Job jobs in batches with progress, success, failure and completion callbacks, on any queue adapter Gem `u639-activejob-batch-tracker`, module `Trysac::ActivejobBatchTracker`, MIT licensed, Ruby >= 4.0,
-> standard library only.
+> Groups Active Job jobs in batches with progress, success, failure and completion callbacks, on any queue adapter. Gem `u639-activejob-batch-tracker`, module `Trysac::ActivejobBatchTracker`, MIT licensed, Ruby >= 4.0, Active Job and Active Record 8.1.
 
 ## Docs
 
-- [README](README.md): problem, install, usage example
-- [AGENTS](AGENTS.md): commands, folder map, conventions, limits
-- [Architecture](docs/ARCHITECTURE.md): shape of the library and its public API
-- [Testing](docs/TESTING.md): how to run and extend the specs
-
-## Optional
-
-- [Stack](docs/STACK.md): tools used and discarded
-- [Changelog](CHANGELOG.md): release history
+- [README](README.md): problem, install, usage example, public API
+- [Architecture](docs/ARCHITECTURE.md): parts of the library and its limits
+- [Security](docs/SECURITY.md): threat model
+- [Testing](docs/TESTING.md): how to run the specs
