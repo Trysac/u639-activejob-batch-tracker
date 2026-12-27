@@ -4,34 +4,27 @@
 
 ```sh
 bundle exec rspec        # specs, property specs included
-ruby scripts/check.rb    # every gate, as CI and the factory run it
+ruby scripts/check.rb    # every gate, as CI runs it
 ```
+
+## What the specs cover
+
+- Batch progress and labels, success and failure callbacks, and the `on_complete` callback, with real Active Job and Active Record on SQLite, using the `:test` and `:async` adapters and the package migration.
+- Retried jobs that succeed on a later attempt count once, and discarded jobs count as failed.
+- Duplicate delivery of the same job does not change the counters.
+- Two threads that end the last jobs together enqueue one `on_complete`. The thread test uses a SQLite file in a temporary folder with a busy timeout.
+- Adding jobs to a closed batch raises `BatchTracker::ClosedBatch`, and an empty batch completes at once.
+- A raising `start` block enqueues nothing.
+- The batch tables do not contain job arguments.
+- `BatchTracker.prune` deletes ended batches only and returns their number.
 
 ## Policy
 
-- Line coverage of `lib/` (measured by SimpleCov) must stay at or above 80 %; the gate fails below
-  it, and `# :nocov:` or `# simplecov:disable` comments in `lib/` fail it too.
-- Specs exercise the public API. They assert every observable effect: returned values, raised
-  errors (`raise_error`) and their messages.
-- Property specs state invariants such as idempotence or round trips over inputs generated with a
-  seeded `Random`, so every run checks the same cases.
+- Specs exercise the public API and assert returned values, raised errors and their messages.
+- Specs use no network and no remote service.
 - Each bug fix starts with a failing spec that reproduces it.
-- Specs are deterministic: no network, no wall clock, no dependence on order (RSpec runs them in
-  random order).
-
-## Tiers
-
-- Local tier (every gate run, coverage measured here): unit and property specs, plus conformance
-  on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Tag the example group or example
-  with `:conformance`; the tests gate excludes the tag (`--tag ~conformance`) unless
-  `scripts/check.rb` runs with `FABRICA_CI=1`, while RuboCop always checks it. The CI
-  `conformance` job sets `FABRICA_CI=1` and runs the full suite. Tools are installed by the
-  optional `ci/conformance-setup.sh` (bash, CI only; verify every download against a pinned
-  SHA-256), and specs call `skip` with a clear message when their tool is missing.
+- Line coverage of `lib/` is measured by SimpleCov and the gate fails below 80 %.
 
 ## Layout
 
-Specs live in `spec/`, mirroring `lib/` (`spec/trysac/activejob_batch_tracker/*_spec.rb`), and start with
-`require "spec_helper"`. Fixtures and golden files go in `spec/fixtures/` (read them with
-`File.join(__dir__, "fixtures", ...)` relative to the spec).
+Specs live in `spec/`, mirroring `lib/` (`spec/trysac/activejob_batch_tracker/*_spec.rb`), and start with `require "spec_helper"`. Fixtures go in `spec/fixtures/`.

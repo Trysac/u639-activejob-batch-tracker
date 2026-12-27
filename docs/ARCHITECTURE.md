@@ -1,32 +1,20 @@
 # Architecture
 
-## Purpose
+`Trysac::ActivejobBatchTracker::BatchTracker` groups Active Job jobs in batches. The state lives in the database, so the library works with any Active Job queue adapter.
 
-The gem `u639-activejob-batch-tracker` is a small, dependency-free Ruby library: Groups Active Job jobs in batches with progress, success, failure and completion callbacks, on any queue adapter
+## Parts
 
-## Shape
+- `Migration` creates `batch_tracker_batches` (counters, callback class names, flags) and `batch_tracker_jobs` (batch id, Active Job id, state). No job arguments are stored.
+- `BatchTracker.start` opens a transaction, saves the batch, runs the block, which writes one row per job and buffers the jobs, closes the batch with its total, commits, and then enqueues the jobs. If the block raises, the transaction is rolled back and nothing is enqueued. If enqueueing a job raises, that job is marked failed, the rest are enqueued, and the first error is raised at the end.
+- `Tracked` is included in job classes. It writes the batch id into the serialized job, marks the job completed after a successful run, and marks it failed on `discard_on` or when `retry_on` attempts are used up. It uses the `discard.active_job` and `retry_stopped.active_job` events, and not the `after_discard` hook, which Active Job also runs for an unhandled error that the queue may still retry.
+- `Recorder` moves a job from `pending` to `completed` or `failed` with a conditional UPDATE, and increments the batch counter in the same transaction, so a job delivered twice is counted once.
+- Each callback is claimed with `UPDATE ... WHERE flag = false`, so when two threads end the last jobs together, only one callback is enqueued.
+- `BatchTracker.prune` deletes ended batches older than the given duration, together with their job rows, in slices.
 
-```text
-caller code --> require "trysac/activejob_batch_tracker" (lib/trysac/activejob_batch_tracker.rb)
-                    |
-                    +-- module Trysac::ActivejobBatchTracker (lib/trysac/activejob_batch_tracker/)
-                          +-- modules with pure module functions; no I/O, no global mutable state
-                          +-- @api private helpers (optional)
-```
+## Decisions and limits
 
-- **Public API**: every public module, class, constant and method under `lib/` that is not marked
-  `@api private`. Private helpers may change without a major version.
-- **Errors**: invalid input raises an `ArgumentError` subclass of the library (such as
-  `BlankInputError`) documented with `@raise`. The library never prints, exits, monkey-patches
-  core classes or changes global state.
-- **Side effects**: none. If a feature needs I/O, accept an IO object, a string or a small duck
-  type instead of opening files, and record the choice in an ADR.
-
-## Quality contract
-
-`scripts/check.rb` is the single definition of the gates; `fabrica.json` tells the factory and CI
-how to run it. See [TESTING.md](TESTING.md).
-
-## Decisions
-
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+- Callbacks are enqueued after the claim commits. A crash between the claim and the enqueue loses that callback, so delivery is at most once.
+- A job that raises without `retry_on` or `discard_on` stays pending.
+- Nested batches, a web page and cancelling running jobs are out of scope.
+- Only SQLite was tested. PostgreSQL and MySQL were not tested.
+- Limits: 10,000 jobs per batch, 200 characters per description.

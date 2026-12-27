@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
-require_relative "activejob_batch_tracker/version"
-require_relative "activejob_batch_tracker/blank_input_error"
-require_relative "activejob_batch_tracker/text"
+require "active_job"
+require "active_record"
+require "active_support/notifications"
+require "active_support/core_ext/numeric/time"
 
-# The namespace of the Trysac factory's Ruby libraries.
-module Trysac
-  # Groups Active Job jobs in batches with progress, success, failure and completion callbacks, on any queue adapter
-  module ActivejobBatchTracker
-  end
-end
+require_relative "activejob_batch_tracker/version"
+require_relative "activejob_batch_tracker/batch_tracker/errors"
+require_relative "activejob_batch_tracker/batch_tracker/migration"
+require_relative "activejob_batch_tracker/batch_tracker/job_record"
+require_relative "activejob_batch_tracker/batch_tracker/batch"
+require_relative "activejob_batch_tracker/batch_tracker/recorder"
+require_relative "activejob_batch_tracker/batch_tracker/tracked"
+require_relative "activejob_batch_tracker/batch_tracker"
