@@ -57,6 +57,36 @@ RSpec.describe Trysac::ActivejobBatchTracker::BatchTracker do
     expect(counts).to eq([2, 1, 1, 1])
   end
 
+  it "keeps a job with an unhandled error pending, so a retry by the queue counts as completed" do
+    batch = start_batch(Jobs::UnhandledJob, 1, on_failure: Jobs::FailureJob, on_complete: Jobs::CompleteJob)
+    entry = enqueued(Jobs::UnhandledJob).first
+    expect { ActiveJob::Base.execute(entry) }.to raise_error(Jobs::TransientError)
+    expect([batch.reload.label, job_states, batch.ended?]).to eq(["0/1", ["pending"], false])
+    Jobs::LOG << :recovered
+    ActiveJob::Base.execute(entry)
+    counts = [batch.reload.completed, batch.failed, enqueued(Jobs::FailureJob).size, enqueued(Jobs::CompleteJob).size]
+    expect(counts).to eq([1, 0, 0, 1])
+  end
+
+  it "counts a job that cannot be serialized as failed, enqueues the others and raises the error" do
+    expect do
+      tracker.start(description: "bad argument", on_complete: Jobs::CompleteJob) do |b|
+        [1, Object.new, 3].each { |argument| b.enqueue(ok_job, argument) }
+      end
+    end.to raise_error(ActiveJob::SerializationError)
+    drain(ok_job)
+    batch = tracker::Batch.last
+    expect([batch.completed, batch.failed, batch.ended?]).to eq([2, 1, true])
+    expect(enqueued(Jobs::CompleteJob).size).to eq(1)
+  end
+
+  it "ends the batch when none of its jobs can be enqueued" do
+    expect do
+      tracker.start(on_complete: Jobs::CompleteJob) { |b| b.enqueue(ok_job, Object.new) }
+    end.to raise_error(ActiveJob::SerializationError)
+    expect([tracker::Batch.last.ended?, enqueued(Jobs::CompleteJob).size]).to eq([true, 1])
+  end
+
   it "does not count a job twice when the queue delivers it twice" do
     batch = start_batch(ok_job, 3, on_complete: Jobs::CompleteJob)
     entries = enqueued(ok_job)

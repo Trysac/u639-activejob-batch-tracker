@@ -42,6 +42,12 @@ module Jobs
     end
   end
 
+  define(:UnhandledJob) do
+    def perform(*)
+      raise TransientError, "unhandled" if LOG.empty?
+    end
+  end
+
   define(:RefusedJob) do
     before_enqueue { throw :abort }
 

@@ -13,7 +13,9 @@ module Trysac
 
       # Creates a batch, runs the block to add jobs and enqueues them when the block ends.
       #
-      # Nothing is stored or enqueued when the block raises. Callbacks are Active Job classes that receive the batch id.
+      # Nothing is stored or enqueued when the block raises. When enqueueing a job raises, that job counts as failed,
+      # the other jobs are still enqueued, and the first error is raised at the end.
+      # Callbacks are Active Job classes that receive the batch id.
       #
       # @param description [String, nil] a label of at most 200 characters
       # @param on_success [Class, nil] enqueued once when every job completed
@@ -22,6 +24,7 @@ module Trysac
       # @yieldparam batch [Batch] the batch to add jobs to
       # @return [Batch] the closed batch
       # @raise [InvalidInput] for a missing block or an invalid argument
+      # @raise [StandardError] the first error raised while enqueueing a job, such as ActiveJob::SerializationError
       # @raise [Error] when the block aborts the transaction with ActiveRecord::Rollback
       def self.start(description: nil, on_success: nil, on_failure: nil, on_complete: nil, &block)
         raise InvalidInput, "a block is required" unless block
@@ -69,10 +72,21 @@ module Trysac
       end
 
       def self.enqueue_all(batch, jobs)
-        jobs.each do |job|
-          job.enqueue
-          Recorder.finish(batch.id, job.job_id, "failed") unless job.successfully_enqueued?
-        end
+        errors = jobs.filter_map { |job| enqueue_error(batch, job) }
+        return if errors.empty?
+
+        Recorder.fire_callbacks(batch.id)
+        raise errors.first
+      end
+
+      # A job that never reached the queue cannot end by itself, so it is recorded as failed at once.
+      def self.enqueue_error(batch, job)
+        job.enqueue
+        Recorder.finish(batch.id, job.job_id, "failed") unless job.successfully_enqueued?
+        nil
+      rescue StandardError => e
+        Recorder.finish(batch.id, job.job_id, "failed")
+        e
       end
 
       def self.delete_slice(ids)
@@ -101,7 +115,8 @@ module Trysac
         klass.name
       end
 
-      private_class_method :build, :enqueue_all, :delete_slice, :check_older_than, :check_description, :callback_name
+      private_class_method :build, :enqueue_all, :enqueue_error, :delete_slice, :check_older_than,
+                           :check_description, :callback_name
     end
   end
 end

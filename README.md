@@ -43,6 +43,8 @@ puts batch.label
 
 If the block passed to `start` raises, the batch is rolled back and no job is enqueued. An empty batch completes at once and enqueues `on_complete`. A job that raises without `retry_on` or `discard_on` stays pending, and the queue may retry it. The batch stores no job arguments.
 
+If enqueueing one of the jobs raises, for example because an argument cannot be serialized, that job counts as failed, the other jobs are still enqueued, and `start` raises the first error at the end. The batch stays in the database and its callbacks are enqueued as usual.
+
 ## Limits
 
 - Batch size is limited to 10,000 jobs, and the description to 200 characters.

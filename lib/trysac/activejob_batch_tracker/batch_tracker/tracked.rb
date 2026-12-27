@@ -21,8 +21,6 @@ module Trysac
             block.call
             Tracked.settle(job, "completed")
           end
-
-          after_discard { |_error| Tracked.settle(self, "failed") }
         end
 
         # Settles a tracked job; does nothing for other objects or jobs outside a batch.
